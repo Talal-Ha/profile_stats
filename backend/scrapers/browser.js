@@ -39,7 +39,7 @@ export async function closeBrowser() {
   browserPromise = null;
 }
 
-export function randomDelay(min = 1500, max = 3500) {
+export function randomDelay(min = 500, max = 1500) {
   const ms = Math.floor(min + Math.random() * (max - min));
   return new Promise((r) => setTimeout(r, ms));
 }

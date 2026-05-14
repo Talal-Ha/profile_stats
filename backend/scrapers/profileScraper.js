@@ -63,8 +63,8 @@ export async function scrapeProfile(page, username) {
   const statusErr = classifyResponseStatus(response?.status());
   if (statusErr) return { ok: false, error: statusErr, message: `HTTP ${response.status()}` };
 
-  try { await page.waitForLoadState('networkidle', { timeout: 10000 }); } catch {}
-  await randomDelay();
+  try { await page.waitForLoadState('networkidle', { timeout: 4000 }); } catch {}
+  await randomDelay(400, 900);
 
   if (await detectLoginWall(page)) {
     return { ok: false, error: 'login_wall', message: 'Instagram is requiring login.' };

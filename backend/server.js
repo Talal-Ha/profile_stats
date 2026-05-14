@@ -8,20 +8,34 @@ const app = express();
 app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json({ limit: '256kb' }));
 
+function normalizeUsername(input) {
+  let s = String(input || '').trim();
+  if (!s) return '';
+  s = s.replace(/^@/, '');
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      s = u.pathname.replace(/^\/+|\/+$/g, '').split('/')[0] || '';
+    } catch {
+      return '';
+    }
+  }
+  return s.split('?')[0].split('/')[0];
+}
+
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 app.post('/api/discovery', async (req, res) => {
-  const { usernames = [], hashtag = null, minFollowers = null, maxFollowers = null } = req.body || {};
+  const { usernames = [] } = req.body || {};
   const cleanUsernames = (Array.isArray(usernames) ? usernames : [])
-    .map((u) => String(u || '').trim().replace(/^@/, ''))
+    .map(normalizeUsername)
     .filter(Boolean);
 
-  if (!cleanUsernames.length && !hashtag) {
-    return res.status(400).json({ ok: false, error: 'bad_request', message: 'Provide usernames[] or hashtag.' });
+  if (!cleanUsernames.length) {
+    return res.status(400).json({ ok: false, error: 'bad_request', message: 'Provide usernames[]' });
   }
 
   const results = [];
-
   for (let i = 0; i < cleanUsernames.length; i++) {
     const u = cleanUsernames[i];
     if (i > 0) await randomDelay(2000, 3000);
@@ -30,31 +44,18 @@ app.post('/api/discovery', async (req, res) => {
       if (!r.ok) {
         results.push({ ok: false, username: u, error: r.error, message: r.message });
       } else {
-        const followers = r.profile.followers;
-        const inRange =
-          (minFollowers == null || (followers != null && followers >= Number(minFollowers))) &&
-          (maxFollowers == null || (followers != null && followers <= Number(maxFollowers)));
-        if (inRange) results.push({ ok: true, username: u, profile: r.profile });
+        results.push({ ok: true, username: u, profile: r.profile });
       }
     } catch (e) {
       results.push({ ok: false, username: u, error: 'network_error', message: String(e.message || e) });
     }
   }
 
-  if (hashtag) {
-    results.push({
-      ok: false,
-      hashtag,
-      error: 'login_wall',
-      message: 'Hashtag pages typically require login. Public scraping is not available.',
-    });
-  }
-
   res.json({ ok: true, results });
 });
 
 app.post('/api/insights', async (req, res) => {
-  const raw = String(req.body?.username || '').trim().replace(/^@/, '');
+  const raw = normalizeUsername(req.body?.username);
   const targetPosts = Number(req.body?.targetPosts) || 50;
   if (!raw) return res.status(400).json({ ok: false, error: 'bad_request', message: 'username required' });
 

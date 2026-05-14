@@ -25,8 +25,8 @@ export const ERROR_MESSAGES = {
   empty_posts: 'No posts found on this profile.',
 };
 
-export function discover({ usernames, hashtag, minFollowers, maxFollowers }) {
-  return post('/api/discovery', { usernames, hashtag, minFollowers, maxFollowers });
+export function discover({ usernames }) {
+  return post('/api/discovery', { usernames });
 }
 
 export function insights(username) {

@@ -1,38 +1,33 @@
 import { useState } from 'react';
-import { Search, Filter } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { discover } from '../api.js';
+import { extractUsername } from '../utils/extractUsername.js';
 import InfluencerCard from './InfluencerCard.jsx';
 import SkeletonCard from './SkeletonCard.jsx';
 import ErrorState from './ErrorState.jsx';
 
-const POST_TYPES = ['All', 'Images', 'Videos', 'Reels'];
-
 export default function DiscoveryTab({ onViewInsights }) {
   const [usernamesRaw, setUsernamesRaw] = useState('');
-  const [hashtag, setHashtag] = useState('');
-  const [minF, setMinF] = useState('');
-  const [maxF, setMaxF] = useState('');
-  const [postType, setPostType] = useState('All');
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [topError, setTopError] = useState(null);
 
   async function onScan() {
-    const usernames = usernamesRaw.split(',').map((s) => s.trim()).filter(Boolean);
-    if (!usernames.length && !hashtag) {
-      setTopError({ error: 'bad_request', message: 'Enter at least one username or a hashtag.' });
+    const usernames = usernamesRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map(extractUsername)
+      .filter(Boolean);
+
+    if (!usernames.length) {
+      setTopError({ error: 'bad_request', message: 'Enter at least one username or profile URL.' });
       return;
     }
     setTopError(null);
     setLoading(true);
     setResults(null);
-    const body = {
-      usernames,
-      hashtag: hashtag || null,
-      minFollowers: minF ? Number(minF) : null,
-      maxFollowers: maxF ? Number(maxF) : null,
-    };
-    const res = await discover(body);
+    const res = await discover({ usernames });
     setLoading(false);
     if (!res.ok) {
       setTopError({ error: res.error, message: res.message });
@@ -44,51 +39,16 @@ export default function DiscoveryTab({ onViewInsights }) {
   return (
     <div>
       <div className="rounded-2xl bg-surface border border-white/5 p-5">
-        <label className="block text-xs uppercase text-white/50 mb-2">Usernames (comma-separated)</label>
+        <label className="block text-xs uppercase text-white/50 mb-2">Usernames or URLs (comma-separated)</label>
         <textarea
           value={usernamesRaw}
           onChange={(e) => setUsernamesRaw(e.target.value)}
-          placeholder="cristiano, leomessi, neymarjr"
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) onScan(); }}
+          placeholder="cristiano, https://instagram.com/nasa, @neymarjr"
           rows={2}
           className="w-full rounded-xl bg-base border border-white/10 px-4 py-3 outline-none focus:border-ig-pink"
         />
-        <div className="mt-4 grid sm:grid-cols-2 gap-3">
-          <input
-            value={hashtag}
-            onChange={(e) => setHashtag(e.target.value.replace(/^#/, ''))}
-            placeholder="Optional hashtag (e.g. travel)"
-            className="rounded-xl bg-base border border-white/10 px-4 py-3 outline-none focus:border-ig-pink"
-          />
-          <div className="flex gap-2 items-center">
-            <Filter className="w-4 h-4 text-white/40" />
-            <input
-              type="number"
-              value={minF}
-              onChange={(e) => setMinF(e.target.value)}
-              placeholder="Min followers"
-              className="w-full rounded-xl bg-base border border-white/10 px-4 py-3 outline-none focus:border-ig-pink"
-            />
-            <input
-              type="number"
-              value={maxF}
-              onChange={(e) => setMaxF(e.target.value)}
-              placeholder="Max followers"
-              className="w-full rounded-xl bg-base border border-white/10 px-4 py-3 outline-none focus:border-ig-pink"
-            />
-          </div>
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex gap-2">
-            {POST_TYPES.map((t) => (
-              <button
-                key={t}
-                onClick={() => setPostType(t)}
-                className={`px-3 py-1.5 rounded-full text-sm border ${postType === t ? 'bg-ig-gradient border-transparent' : 'border-white/10 text-white/70 hover:border-white/30'}`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
+        <div className="mt-4 flex justify-end">
           <button
             disabled={loading}
             onClick={onScan}
@@ -114,8 +74,8 @@ export default function DiscoveryTab({ onViewInsights }) {
             r.ok ? (
               <InfluencerCard key={r.username + i} profile={r.profile} onViewInsights={onViewInsights} />
             ) : (
-              <ErrorState key={(r.username || r.hashtag || 'err') + i} compact error={r.error}
-                          message={`${r.username ? '@'+r.username : '#'+r.hashtag}: ${r.message || ''}`} />
+              <ErrorState key={(r.username || 'err') + i} compact error={r.error}
+                          message={`@${r.username}: ${r.message || ''}`} />
             )
           )}
           {results.length === 0 && (
