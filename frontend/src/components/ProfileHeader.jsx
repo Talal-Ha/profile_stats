@@ -1,0 +1,51 @@
+import { BadgeCheck, ExternalLink } from 'lucide-react';
+
+function fmt(n) {
+  if (n == null) return '—';
+  return new Intl.NumberFormat().format(n);
+}
+
+export default function ProfileHeader({ profile, engagementRate }) {
+  return (
+    <div className="rounded-2xl bg-surface border border-white/5 p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+      <img
+        src={profile.profilePicUrl || ''}
+        referrerPolicy="no-referrer"
+        alt=""
+        className="w-28 h-28 rounded-full object-cover bg-white/5"
+        onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+      />
+      <div className="flex-1 text-center sm:text-left">
+        <div className="flex items-center gap-2 justify-center sm:justify-start">
+          <h2 className="font-heading text-2xl font-bold">{profile.fullName || profile.username}</h2>
+          {profile.isVerified && <BadgeCheck className="w-5 h-5 text-ig-pink" />}
+        </div>
+        <div className="text-white/60">@{profile.username}</div>
+        {profile.bio && <p className="mt-3 text-white/80 whitespace-pre-line">{profile.bio}</p>}
+        {profile.externalUrl && (
+          <a href={profile.externalUrl} target="_blank" rel="noreferrer"
+             className="mt-2 inline-flex items-center gap-1 text-sm gradient-text font-medium">
+            {profile.externalUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')} <ExternalLink className="w-3 h-3" />
+          </a>
+        )}
+        <div className="mt-4 flex flex-wrap gap-4 justify-center sm:justify-start">
+          <Stat label="Followers" value={fmt(profile.followers)} />
+          <Stat label="Following" value={fmt(profile.following)} />
+          <Stat label="Posts" value={fmt(profile.postsCount)} />
+          <div className="px-3 py-1 rounded-full bg-ig-gradient text-sm font-semibold">
+            ER {engagementRate == null ? '—' : `${engagementRate}%`}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }) {
+  return (
+    <div>
+      <div className="font-heading font-bold text-lg leading-none">{value}</div>
+      <div className="text-xs text-white/50 mt-1">{label}</div>
+    </div>
+  );
+}
