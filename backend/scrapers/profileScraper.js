@@ -26,18 +26,27 @@ async function readMeta(page, property) {
     (els) => els[0]?.getAttribute('content') || null).catch(() => null);
 }
 
-async function readLdJson(page) {
-  const blocks = await page.$$eval('script[type="application/ld+json"]',
-    (els) => els.map((e) => e.textContent)).catch(() => []);
-  for (const block of blocks) {
-    try {
-      const data = JSON.parse(block);
-      if (data && (data['@type'] === 'ProfilePage' || data.mainEntityOfPage || data.author)) {
-        return data;
-      }
-    } catch {}
-  }
-  return null;
+function extractCount(text, label) {
+  // Matches "16.4K followers", "1,171 posts", "0 following" etc.
+  const re = new RegExp(`([0-9][0-9.,]*\\s*[KMB]?)\\s+${label}\\b`, 'i');
+  const m = text.match(re);
+  return m?.[1] || null;
+}
+
+function extractBio(headerText) {
+  // <header> innerText is delimited by newlines:
+  //   username
+  //   fullName
+  //   N posts
+  //   N followers
+  //   N following
+  //   <bio lines...>
+  // Take everything after the "following" line.
+  const followingLine = headerText.match(/\n[^\n]*\bfollowing\b[^\n]*/i);
+  if (!followingLine) return null;
+  const idx = followingLine.index + followingLine[0].length;
+  const bio = headerText.slice(idx).trim();
+  return bio || null;
 }
 
 export async function scrapeProfile(page, username) {
@@ -67,27 +76,28 @@ export async function scrapeProfile(page, username) {
   const ogTitle = await readMeta(page, 'og:title');
   const ogDescription = await readMeta(page, 'og:description');
   const ogImage = await readMeta(page, 'og:image');
-  const ld = await readLdJson(page);
-
-  // og:description format: "1.2M Followers, 345 Following, 678 Posts - See Instagram photos..."
-  const desc = ogDescription || '';
-  const followersMatch = desc.match(/([0-9.,]+\s*[KMB]?)\s+Followers/i);
-  const followingMatch = desc.match(/([0-9.,]+\s*[KMB]?)\s+Following/i);
-  const postsMatch = desc.match(/([0-9.,]+\s*[KMB]?)\s+Posts?/i);
 
   // og:title: "Full Name (@username) • Instagram photos and videos"
   const titleMatch = (ogTitle || '').match(/^(.*?)\s*\(@([^)]+)\)/);
-  const fullName = titleMatch?.[1]?.trim() || ld?.name || null;
+  const fullName = titleMatch?.[1]?.trim() || null;
   const resolvedUsername = titleMatch?.[2] || username;
 
-  // Bio: try DOM header section
-  const bio = await page.$$eval('header section', (sections) => {
-    for (const s of sections) {
-      const span = s.querySelector('h1 + div, div > span');
-      if (span && span.textContent) return span.textContent;
-    }
-    return null;
-  }).catch(() => null);
+  // Live rendered <header> text is the most reliable source for counts and bio.
+  // og:description is often stale (saw "16K Followers, 1 Following" while live was 16.4K/0).
+  const headerText = await page.locator('header').innerText().catch(() => '');
+
+  let followersRaw = extractCount(headerText, 'followers');
+  let followingRaw = extractCount(headerText, 'following');
+  let postsRaw = extractCount(headerText, 'posts?');
+
+  // Fall back to og:description if the live header didn't yield anything.
+  if (!followersRaw && ogDescription) {
+    followersRaw = extractCount(ogDescription, 'Followers');
+    followingRaw = followingRaw || extractCount(ogDescription, 'Following');
+    postsRaw = postsRaw || extractCount(ogDescription, 'Posts?');
+  }
+
+  const bio = extractBio(headerText);
 
   const isVerified = await page.$('svg[aria-label="Verified"]')
     .then((el) => !!el).catch(() => false);
@@ -112,9 +122,9 @@ export async function scrapeProfile(page, username) {
       fullName,
       bio,
       profilePicUrl: ogImage || null,
-      followers: parseShorthand(followersMatch?.[1]),
-      following: parseShorthand(followingMatch?.[1]),
-      postsCount: parseShorthand(postsMatch?.[1]),
+      followers: parseShorthand(followersRaw),
+      following: parseShorthand(followingRaw),
+      postsCount: parseShorthand(postsRaw),
       isVerified,
       externalUrl,
       category: null,
