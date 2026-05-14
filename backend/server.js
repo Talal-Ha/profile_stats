@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { withPage, closeBrowser, randomDelay } from './scrapers/browser.js';
 import { scrapeProfile } from './scrapers/profileScraper.js';
-import { scrapePosts, computeAggregates } from './scrapers/postsScraper.js';
+import { scrapePosts, enrichPostsWithDetails, computeAggregates } from './scrapers/postsScraper.js';
 
 const app = express();
 app.use(cors({ origin: 'http://localhost:5173' }));
@@ -55,13 +55,23 @@ app.post('/api/discovery', async (req, res) => {
 
 app.post('/api/insights', async (req, res) => {
   const raw = String(req.body?.username || '').trim().replace(/^@/, '');
+  const targetPosts = Number(req.body?.targetPosts) || 50;
   if (!raw) return res.status(400).json({ ok: false, error: 'bad_request', message: 'username required' });
+
+  // Per-post detail scraping can take several minutes; disable Node's default timeouts.
+  req.setTimeout(0);
+  res.setTimeout(0);
 
   try {
     const out = await withPage(async (page) => {
       const prof = await scrapeProfile(page, raw);
       if (!prof.ok) return prof;
-      const posts = await scrapePosts(page, 18);
+      const posts = await scrapePosts(page, targetPosts);
+      await enrichPostsWithDetails(page, posts, (done, total) => {
+        if (done === 1 || done === total || done % 10 === 0) {
+          console.log(`[insights:${raw}] enriched ${done}/${total} posts`);
+        }
+      });
       const metrics = computeAggregates(posts, prof.profile.followers);
       return { ok: true, profile: prof.profile, posts, metrics };
     });
@@ -75,6 +85,9 @@ const PORT = process.env.PORT || 3001;
 const server = app.listen(PORT, () => {
   console.log(`backend listening on http://localhost:${PORT}`);
 });
+server.requestTimeout = 0;
+server.headersTimeout = 0;
+server.timeout = 0;
 
 async function shutdown() {
   console.log('\nshutting down...');

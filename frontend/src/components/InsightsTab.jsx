@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Search, Heart, MessageCircle, Eye, BarChart3, TrendingUp, Hash, Trophy, Activity } from 'lucide-react';
+import {
+  Search, Heart, MessageCircle, Eye, BarChart3, TrendingUp, Hash, Trophy, Activity,
+  Share2, Bookmark, MapPin, Clock,
+} from 'lucide-react';
 import { insights } from '../api.js';
 import { extractUsername } from '../utils/extractUsername.js';
 import ProfileHeader from './ProfileHeader.jsx';
@@ -12,9 +15,12 @@ function fmt(n) {
   return new Intl.NumberFormat().format(n);
 }
 
+const API_ONLY_TOOLTIP = 'Not publicly available on Instagram. Requires the official Instagram Graph API with the account owner\'s authorization.';
+
 export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
   const [input, setInput] = useState(prefillUsername || '');
   const [loading, setLoading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
@@ -26,14 +32,21 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
     }
     setError(null);
     setLoading(true);
+    setElapsed(0);
     setData(null);
-    const res = await insights(u);
-    setLoading(false);
-    if (!res.ok) {
-      setError({ error: res.error, message: res.message });
-      return;
+    const startedAt = Date.now();
+    const tick = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    try {
+      const res = await insights(u);
+      if (!res.ok) {
+        setError({ error: res.error, message: res.message });
+        return;
+      }
+      setData(res);
+    } finally {
+      clearInterval(tick);
+      setLoading(false);
     }
-    setData(res);
   }
 
   useEffect(() => {
@@ -69,6 +82,13 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
 
       {loading && (
         <div className="mt-6 space-y-4">
+          <div className="rounded-2xl bg-surface border border-white/5 p-4 flex items-center gap-3 text-sm text-white/70">
+            <Clock className="w-4 h-4 text-ig-orange animate-pulse" />
+            <div>
+              <div>Scraping profile + last 50 posts. This typically takes <strong>3–6 minutes</strong>.</div>
+              <div className="text-xs text-white/40 mt-1">Each post is visited individually to read likes/comments. Elapsed: {elapsed}s</div>
+            </div>
+          </div>
           <div className="h-40 rounded-2xl bg-surface border border-white/5 animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[0,1,2,3,4,5,6,7].map((i) => <div key={i} className="h-28 rounded-2xl bg-surface border border-white/5 animate-pulse" />)}
@@ -85,12 +105,17 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <MetricCard icon={Heart} label="Total Likes" value={fmt(data.metrics.totalLikes)} />
               <MetricCard icon={MessageCircle} label="Total Comments" value={fmt(data.metrics.totalComments)} />
-              <MetricCard icon={Eye} label="Total Video Views" value={fmt(data.metrics.totalViews)} />
               <MetricCard icon={BarChart3} label="Avg Likes / Post" value={fmt(data.metrics.avgLikesPerPost)} />
               <MetricCard icon={Activity} label="Avg Comments / Post" value={fmt(data.metrics.avgCommentsPerPost)} />
-              <MetricCard icon={TrendingUp} label="Engagement Rate" value={data.metrics.engagementRate == null ? '—' : `${data.metrics.engagementRate}%`} />
+              <MetricCard
+                icon={TrendingUp}
+                label="Engagement Rate"
+                value={data.metrics.engagementRate == null ? '—' : `${data.metrics.engagementRate}%`}
+                hint={data.metrics.postsWithLikes ? `From ${data.metrics.postsWithLikes} of ${data.metrics.postsScraped} posts` : 'No like data available'}
+              />
               <MetricCard icon={Hash} label="Posts Scraped" value={fmt(data.metrics.postsScraped)} />
-              <MetricCard icon={Trophy} label="Top Post" value={data.metrics.topPost ? fmt(data.metrics.topPost.likes) : '—'} hint="Highest likes">
+              <MetricCard icon={Eye} label="Total Video Views" value={fmt(data.metrics.totalViews) === '0' ? '—' : fmt(data.metrics.totalViews)} tooltip="Instagram no longer shows view counts on public Reels/video pages for non-logged-in viewers." />
+              <MetricCard icon={Trophy} label="Top Post" value={data.metrics.topPost?.likes != null ? fmt(data.metrics.topPost.likes) : '—'} hint="Highest likes">
                 {data.metrics.topPost?.thumbnailUrl && (
                   <a href={data.metrics.topPost.postUrl} target="_blank" rel="noreferrer"
                      className="mt-3 block aspect-video rounded-lg overflow-hidden bg-base">
@@ -99,6 +124,15 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
                   </a>
                 )}
               </MetricCard>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="font-heading text-lg font-semibold mb-3">Owner-Only Metrics</h3>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+              <MetricCard icon={Share2} label="Total Shares" value="—" tooltip={API_ONLY_TOOLTIP} />
+              <MetricCard icon={Bookmark} label="Total Saves" value="—" tooltip={API_ONLY_TOOLTIP} />
+              <MetricCard icon={MapPin} label="Region" value="—" tooltip="Instagram does not expose user region/country on any public surface. Available only via the Graph API for some business accounts that explicitly opted in." />
             </div>
           </div>
 
