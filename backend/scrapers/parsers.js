@@ -1,3 +1,5 @@
+const MULTIPLIERS = { K: 1e3, M: 1e6, B: 1e9 };
+
 export function parseShorthand(input) {
   if (input === null || input === undefined) return null;
   const s = String(input).trim();
@@ -11,7 +13,7 @@ export function parseShorthand(input) {
     const num = Number(rawNum);
     if (!Number.isFinite(num)) return null;
     const suffix = suffixMatch[2].toUpperCase();
-    const mult = suffix === 'K' ? 1e3 : suffix === 'M' ? 1e6 : suffix === 'B' ? 1e9 : 1;
+    const mult = MULTIPLIERS[suffix];
     return Math.round(num * mult);
   }
 

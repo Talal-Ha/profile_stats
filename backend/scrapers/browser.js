@@ -24,7 +24,7 @@ export async function withPage(fn) {
   });
   const page = await context.newPage();
   try {
-    return await fn(page);
+    return await fn(page, context);
   } finally {
     await context.close().catch(() => {});
   }
