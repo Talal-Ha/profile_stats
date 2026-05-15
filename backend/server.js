@@ -75,11 +75,9 @@ app.get('/api/proxy-image', async (req, res) => {
 
 async function getInsightsViaJsonApi(username, targetPosts) {
   return withPage(async (page) => {
-    const r = await fetchProfileViaJsonApi(page, username);
+    const r = await fetchProfileViaJsonApi(page, username, { targetPosts });
     if (!r.ok) return r;
-    // Limit posts to the requested count (the API may return more than we want).
-    const posts = r.posts.slice(0, targetPosts);
-    return { ok: true, profile: r.profile, posts };
+    return { ok: true, profile: r.profile, posts: r.posts };
   });
 }
 
@@ -112,7 +110,7 @@ app.post('/api/discovery', async (req, res) => {
 
     if (i > 0) await randomDelay(1500, 2500);
     try {
-      const r = await getInsightsViaJsonApi(u, 12);
+      const r = await getInsightsViaJsonApi(u, 1); // discovery only needs profile fields
       if (!r.ok) {
         results.push({ ok: false, username: u, error: r.error, message: r.message, source: 'json_api' });
       } else {
