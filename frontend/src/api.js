@@ -17,12 +17,14 @@ async function post(path, body) {
 
 export const ERROR_MESSAGES = {
   private_account: 'This account is private. Only public accounts can be analyzed.',
-  not_found: 'No Instagram account found with this username.',
+  not_found: 'No Instagram account found with this username, or it is not a Business/Creator account.',
   rate_limited: 'Instagram is rate limiting requests. Please wait 60 seconds and try again.',
   login_wall: 'Instagram is requiring login to view this content. Public scraping has limits.',
   network_error: 'Connection failed. Please check your internet connection.',
   bad_request: 'Please check your input and try again.',
   empty_posts: 'No posts found on this profile.',
+  token_invalid: 'Your Instagram Graph API token is invalid or expired. Regenerate it via Graph API Explorer.',
+  permissions: 'Your Instagram Graph API token is missing required permissions.',
 };
 
 export function discover({ usernames }) {
@@ -31,4 +33,13 @@ export function discover({ usernames }) {
 
 export function insights(username) {
   return post('/api/insights', { username });
+}
+
+export async function getAuthStatus() {
+  try {
+    const res = await fetch(`${BASE}/api/auth/status`);
+    return await res.json();
+  } catch {
+    return { ok: false };
+  }
 }

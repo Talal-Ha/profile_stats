@@ -30,6 +30,46 @@ cd backend && npm run dev    # http://localhost:3001
 cd frontend && npm run dev   # http://localhost:5173
 ```
 
+## Graph API setup (optional but recommended)
+
+When configured, the backend uses Instagram's official Graph API as the primary data source via the Business Discovery endpoint, and falls back to scraping only when the API can't return data. With the API:
+- Profile + media calls finish in ~1 second instead of 3-6 minutes.
+- Like and comment counts are real (not derived from per-post scraping).
+- No `login_wall` errors from Instagram's anti-bot heuristics.
+
+Constraints you can't work around:
+- The querying account (`IG_USER_ID`) must be an **Instagram Business or Creator account** that owns a linked Facebook Page.
+- The target account being analyzed must **also** be a Business or Creator account. Personal accounts return `not_found` and the backend falls back to scraping.
+- Shares, saves, region, impressions, and reach are **never** exposed for accounts you don't own, by either the API or scraping.
+
+### One-time setup
+
+1. **Convert your IG to a Business/Creator account.** In the Instagram app: *Settings → Account → Switch to Professional Account*.
+2. **Create a Facebook Page** if you don't have one: <https://facebook.com/pages/create>.
+3. **Link your IG account to the Page.** Instagram app: *Settings → Account → Sharing to other apps → Facebook*.
+4. **In your Meta Developer App** (<https://developers.facebook.com/apps/>):
+   - Add product **"Instagram Graph API"** (the Facebook-Login variant).
+   - Under *App Roles → Roles*, add your Facebook Page.
+5. **Generate a long-lived access token:**
+   - Open <https://developers.facebook.com/tools/explorer/>, select your app.
+   - Click *Generate Access Token* and grant: `pages_show_list`, `pages_read_engagement`, `instagram_basic`, `instagram_manage_insights`, `business_management`.
+   - You get a short-lived token (~1 hour). Exchange it for a long-lived (~60-day) one by visiting:
+     ```
+     https://graph.facebook.com/v18.0/oauth/access_token?grant_type=fb_exchange_token&client_id={APP_ID}&client_secret={APP_SECRET}&fb_exchange_token={SHORT_LIVED_TOKEN}
+     ```
+6. **Find your IG Business User ID:**
+   - In Graph API Explorer: `GET me/accounts` → copy your Page's `id`.
+   - Then: `GET {PAGE_ID}?fields=instagram_business_account` → copy `instagram_business_account.id`.
+7. **Drop the values into `backend/.env`:**
+   ```
+   IG_ACCESS_TOKEN=<your long-lived token>
+   IG_USER_ID=<your IG business user id>
+   ```
+   See `backend/.env.example` for the template.
+8. Restart `cd backend && npm run dev`. You'll see `[graph] Graph API client enabled` in the console, and a green "Graph API · @yourhandle" pill in the UI header.
+
+When the token expires (after ~60 days), you'll see a yellow "Graph API token issue" pill in the header. Regenerate following step 5.
+
 ## Known Limitations
 
 - **Private data is not accessible.** Shares, saves, impressions, reach, and demographics require the official Instagram Graph API with the account owner's authorization.
