@@ -100,20 +100,22 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
               <MetricCard icon={Heart} label="Total Likes" value={fmt(data.metrics.totalLikes)} />
               <MetricCard icon={MessageCircle} label="Total Comments" value={fmt(data.metrics.totalComments)} />
               <MetricCard icon={Eye} label="Total Video Views" value={fmt(data.metrics.totalViews)} />
-              <MetricCard icon={BarChart3} label="Avg Likes / Post" value={fmt(data.metrics.avgLikesPerPost)} />
-              <MetricCard icon={Activity} label="Avg Comments / Post" value={fmt(data.metrics.avgCommentsPerPost)} />
               <MetricCard
                 icon={TrendingUp}
                 label="Engagement Rate"
                 value={data.metrics.engagementRate == null ? '—' : `${data.metrics.engagementRate}%`}
                 hint={data.metrics.postsScraped ? `From ${data.metrics.postsScraped} posts` : null}
               />
+              <MetricCard icon={BarChart3} label="Avg Likes" value={fmt(data.metrics.avgLikesPerPost)} />
+              <MetricCard icon={Activity} label="Avg Comments" value={fmt(data.metrics.avgCommentsPerPost)} />
               <MetricCard icon={Hash} label="Posts Scraped" value={fmt(data.metrics.postsScraped)} />
               <MetricCard
                 icon={MapPin}
                 label="Account Based In"
                 value={data.profile.accountBasedIn || '—'}
-                tooltip={data.profile.accountBasedIn ? null : 'Only Business/Creator accounts that have set a public business address expose this field.'}
+                tooltip={data.profile.accountBasedIn
+                  ? null
+                  : 'Instagram only exposes this for Business accounts that have set a public business address. For personal/Creator accounts, the country shown in Instagram\'s "About this account" modal requires being logged in and is not in any public API response.'}
               />
               <MetricCard
                 icon={Trophy}

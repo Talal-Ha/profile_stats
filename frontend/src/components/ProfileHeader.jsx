@@ -35,11 +35,11 @@ export default function ProfileHeader({ profile, engagementRate }) {
             </span>
           )}
         </div>
-        <div className="mt-4 flex flex-wrap gap-4 justify-center sm:justify-start">
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 justify-center sm:justify-start">
           <Stat label="Followers" value={fmt(profile.followers)} />
           <Stat label="Following" value={fmt(profile.following)} />
           <Stat label="Posts" value={fmt(profile.postsCount)} />
-          <div className="px-3 py-1 rounded-full bg-ig-gradient text-sm font-semibold">
+          <div className="inline-flex items-center justify-center rounded-full bg-ig-gradient px-5 py-2 text-base font-bold leading-none">
             ER {engagementRate == null ? '—' : `${engagementRate}%`}
           </div>
         </div>
