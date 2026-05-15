@@ -1,4 +1,5 @@
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, MapPin } from 'lucide-react';
+import { imgProxy } from '../api.js';
 
 function fmt(n) {
   if (n == null) return '—';
@@ -13,9 +14,8 @@ export default function InfluencerCard({ profile, onViewInsights }) {
     <div className="gradient-border relative rounded-2xl bg-surface border border-white/5 p-5 flex flex-col">
       <div className="flex items-center gap-3">
         <img
-          src={profile.profilePicUrl || ''}
+          src={imgProxy(profile.profilePicUrl)}
           alt=""
-          referrerPolicy="no-referrer"
           className="w-14 h-14 rounded-full object-cover bg-white/5"
           onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
         />
@@ -41,7 +41,11 @@ export default function InfluencerCard({ profile, onViewInsights }) {
           <span className="text-white/50">ER</span> <span className="font-medium">{er == null ? '—' : `${er}%`}</span>
         </span>
       </div>
-      <div className="mt-3 text-xs italic text-white/40">Region: Not publicly available</div>
+      {profile.accountBasedIn && (
+        <div className="mt-3 inline-flex items-center gap-1 text-xs text-white/60">
+          <MapPin className="w-3 h-3" /> {profile.accountBasedIn}
+        </div>
+      )}
       <button
         onClick={() => onViewInsights(profile.username)}
         className="mt-4 self-start rounded-full px-4 py-2 text-sm font-semibold bg-ig-gradient hover:opacity-90 transition"

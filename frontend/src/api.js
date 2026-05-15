@@ -1,5 +1,11 @@
 const BASE = 'http://localhost:3001';
 
+export function imgProxy(url) {
+  if (!url) return '';
+  if (url.startsWith(BASE) || url.startsWith('/api/')) return url;
+  return `${BASE}/api/proxy-image?url=${encodeURIComponent(url)}`;
+}
+
 async function post(path, body) {
   try {
     const res = await fetch(`${BASE}${path}`, {

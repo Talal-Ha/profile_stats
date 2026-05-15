@@ -1,4 +1,5 @@
 import { Heart, MessageCircle, Eye, Image as ImageIcon, Video, Film, Layers } from 'lucide-react';
+import { imgProxy } from '../api.js';
 
 const TYPE_ICON = { image: ImageIcon, video: Video, reel: Film, carousel: Layers };
 
@@ -26,8 +27,9 @@ export default function PostsGrid({ posts }) {
             className="group relative aspect-square rounded-xl overflow-hidden bg-surface border border-white/5"
           >
             {p.thumbnailUrl ? (
-              <img src={p.thumbnailUrl} alt="" referrerPolicy="no-referrer"
-                   className="w-full h-full object-cover" />
+              <img src={imgProxy(p.thumbnailUrl)} alt=""
+                   className="w-full h-full object-cover"
+                   onError={(e) => { e.currentTarget.style.display = 'none'; }} />
             ) : (
               <div className="w-full h-full grid place-items-center text-white/30">
                 <TypeIcon className="w-8 h-8" />

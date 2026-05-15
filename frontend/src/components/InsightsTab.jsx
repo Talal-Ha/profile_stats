@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  Search, Heart, MessageCircle, Eye, BarChart3, TrendingUp, Hash, Trophy, Activity,
-  Share2, Bookmark, MapPin, Clock,
+  Search, Heart, MessageCircle, Eye, BarChart3, TrendingUp, Hash, Trophy, Activity, MapPin, Clock,
 } from 'lucide-react';
-import { insights } from '../api.js';
+import { insights, imgProxy } from '../api.js';
 import { extractUsername } from '../utils/extractUsername.js';
 import ProfileHeader from './ProfileHeader.jsx';
 import MetricCard from './MetricCard.jsx';
@@ -14,8 +13,6 @@ function fmt(n) {
   if (n == null) return '—';
   return new Intl.NumberFormat().format(n);
 }
-
-const API_ONLY_TOOLTIP = 'Not publicly available on Instagram. Requires the official Instagram Graph API with the account owner\'s authorization.';
 
 export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
   const [input, setInput] = useState(prefillUsername || '');
@@ -84,10 +81,7 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
         <div className="mt-6 space-y-4">
           <div className="rounded-2xl bg-surface border border-white/5 p-4 flex items-center gap-3 text-sm text-white/70">
             <Clock className="w-4 h-4 text-ig-orange animate-pulse" />
-            <div>
-              <div>Scraping profile + last 50 posts. This typically takes <strong>3–6 minutes</strong>.</div>
-              <div className="text-xs text-white/40 mt-1">Each post is visited individually to read likes/comments. Elapsed: {elapsed}s</div>
-            </div>
+            <div>Fetching profile and recent posts… <span className="text-white/40">({elapsed}s)</span></div>
           </div>
           <div className="h-40 rounded-2xl bg-surface border border-white/5 animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -105,34 +99,37 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <MetricCard icon={Heart} label="Total Likes" value={fmt(data.metrics.totalLikes)} />
               <MetricCard icon={MessageCircle} label="Total Comments" value={fmt(data.metrics.totalComments)} />
+              <MetricCard icon={Eye} label="Total Video Views" value={fmt(data.metrics.totalViews)} />
               <MetricCard icon={BarChart3} label="Avg Likes / Post" value={fmt(data.metrics.avgLikesPerPost)} />
               <MetricCard icon={Activity} label="Avg Comments / Post" value={fmt(data.metrics.avgCommentsPerPost)} />
               <MetricCard
                 icon={TrendingUp}
                 label="Engagement Rate"
                 value={data.metrics.engagementRate == null ? '—' : `${data.metrics.engagementRate}%`}
-                hint={data.metrics.postsWithLikes ? `From ${data.metrics.postsWithLikes} of ${data.metrics.postsScraped} posts` : 'No like data available'}
+                hint={data.metrics.postsScraped ? `From ${data.metrics.postsScraped} posts` : null}
               />
               <MetricCard icon={Hash} label="Posts Scraped" value={fmt(data.metrics.postsScraped)} />
-              <MetricCard icon={Eye} label="Total Video Views" value={fmt(data.metrics.totalViews) === '0' ? '—' : fmt(data.metrics.totalViews)} tooltip="Instagram no longer shows view counts on public Reels/video pages for non-logged-in viewers." />
-              <MetricCard icon={Trophy} label="Top Post" value={data.metrics.topPost?.likes != null ? fmt(data.metrics.topPost.likes) : '—'} hint="Highest likes">
+              <MetricCard
+                icon={MapPin}
+                label="Account Based In"
+                value={data.profile.accountBasedIn || '—'}
+                tooltip={data.profile.accountBasedIn ? null : 'Only Business/Creator accounts that have set a public business address expose this field.'}
+              />
+              <MetricCard
+                icon={Trophy}
+                label="Top Post"
+                value={data.metrics.topPost?.likes != null ? fmt(data.metrics.topPost.likes) : '—'}
+                hint="Highest likes"
+              >
                 {data.metrics.topPost?.thumbnailUrl && (
                   <a href={data.metrics.topPost.postUrl} target="_blank" rel="noreferrer"
                      className="mt-3 block aspect-video rounded-lg overflow-hidden bg-base">
-                    <img src={data.metrics.topPost.thumbnailUrl} alt="" referrerPolicy="no-referrer"
-                         className="w-full h-full object-cover" />
+                    <img src={imgProxy(data.metrics.topPost.thumbnailUrl)} alt=""
+                         className="w-full h-full object-cover"
+                         onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                   </a>
                 )}
               </MetricCard>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="font-heading text-lg font-semibold mb-3">Owner-Only Metrics</h3>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              <MetricCard icon={Share2} label="Total Shares" value="—" tooltip={API_ONLY_TOOLTIP} />
-              <MetricCard icon={Bookmark} label="Total Saves" value="—" tooltip={API_ONLY_TOOLTIP} />
-              <MetricCard icon={MapPin} label="Region" value="—" tooltip="Instagram does not expose user region/country on any public surface. Available only via the Graph API for some business accounts that explicitly opted in." />
             </div>
           </div>
 

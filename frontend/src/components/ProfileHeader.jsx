@@ -1,4 +1,5 @@
-import { BadgeCheck, ExternalLink } from 'lucide-react';
+import { BadgeCheck, ExternalLink, MapPin } from 'lucide-react';
+import { imgProxy } from '../api.js';
 
 function fmt(n) {
   if (n == null) return '—';
@@ -9,8 +10,7 @@ export default function ProfileHeader({ profile, engagementRate }) {
   return (
     <div className="rounded-2xl bg-surface border border-white/5 p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
       <img
-        src={profile.profilePicUrl || ''}
-        referrerPolicy="no-referrer"
+        src={imgProxy(profile.profilePicUrl)}
         alt=""
         className="w-28 h-28 rounded-full object-cover bg-white/5"
         onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
@@ -22,12 +22,19 @@ export default function ProfileHeader({ profile, engagementRate }) {
         </div>
         <div className="text-white/60">@{profile.username}</div>
         {profile.bio && <p className="mt-3 text-white/80 whitespace-pre-line">{profile.bio}</p>}
-        {profile.externalUrl && (
-          <a href={profile.externalUrl} target="_blank" rel="noreferrer"
-             className="mt-2 inline-flex items-center gap-1 text-sm gradient-text font-medium">
-            {profile.externalUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')} <ExternalLink className="w-3 h-3" />
-          </a>
-        )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {profile.externalUrl && (
+            <a href={profile.externalUrl} target="_blank" rel="noreferrer"
+               className="inline-flex items-center gap-1 text-sm gradient-text font-medium">
+              {profile.externalUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')} <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+          {profile.accountBasedIn && (
+            <span className="inline-flex items-center gap-1 text-sm text-white/60">
+              <MapPin className="w-3 h-3" /> {profile.accountBasedIn}
+            </span>
+          )}
+        </div>
         <div className="mt-4 flex flex-wrap gap-4 justify-center sm:justify-start">
           <Stat label="Followers" value={fmt(profile.followers)} />
           <Stat label="Following" value={fmt(profile.following)} />
