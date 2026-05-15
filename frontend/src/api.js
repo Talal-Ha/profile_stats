@@ -24,7 +24,7 @@ async function post(path, body) {
 export const ERROR_MESSAGES = {
   private_account: 'This account is private. Only public accounts can be analyzed.',
   not_found: 'No Instagram account found with this username, or it is not a Business/Creator account.',
-  rate_limited: 'Instagram is rate limiting requests. Please wait 60 seconds and try again.',
+  rate_limited: 'Instagram has rate-limited your IP. Wait a few minutes before trying again. (Identical lookups within 5 minutes are served from cache automatically.)',
   login_wall: 'Instagram is requiring login to view this content. Public scraping has limits.',
   network_error: 'Connection failed. Please check your internet connection.',
   bad_request: 'Please check your input and try again.',

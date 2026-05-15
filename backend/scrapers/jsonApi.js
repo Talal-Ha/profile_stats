@@ -124,14 +124,27 @@ async function fetchProfileAndInitialPosts(page, username) {
   }
 
   const status = apiRes.status();
-  if (status === 404) return { ok: false, error: 'not_found', message: 'API 404' };
-  if (status === 429) return { ok: false, error: 'rate_limited', message: 'API 429' };
-  if (status === 401 || status === 403) return { ok: false, error: 'login_wall', message: `API ${status}` };
-  if (status >= 500) return { ok: false, error: 'network_error', message: `API ${status}` };
+  if (status === 404) return { ok: false, error: 'not_found', message: 'Account not found.' };
+  if (status === 429) return { ok: false, error: 'rate_limited', message: 'Instagram has rate-limited your IP. Wait a few minutes and try again.' };
+  if (status === 401 || status === 403) {
+    // Instagram often returns 401 with body {"message":"Please wait a few minutes...","require_login":true}
+    // when the IP has been making too many requests. Treat as rate_limited (the recovery is the same: wait).
+    let body = '';
+    try { body = await apiRes.text(); } catch {}
+    const looksRateLimited = /please wait|few minutes|require_login/i.test(body);
+    return {
+      ok: false,
+      error: looksRateLimited ? 'rate_limited' : 'login_wall',
+      message: looksRateLimited
+        ? 'Instagram has rate-limited your IP. Wait a few minutes and try again.'
+        : 'Instagram is requiring login for this profile.',
+    };
+  }
+  if (status >= 500) return { ok: false, error: 'network_error', message: `Instagram server error (${status}).` };
 
   let json;
   try { json = await apiRes.json(); }
-  catch { return { ok: false, error: 'login_wall', message: 'Non-JSON response.' }; }
+  catch { return { ok: false, error: 'rate_limited', message: 'Instagram returned non-JSON (likely a rate-limit notice). Wait a few minutes.' }; }
 
   const user = json?.data?.user;
   if (!user) return { ok: false, error: 'not_found', message: 'User not in response.' };

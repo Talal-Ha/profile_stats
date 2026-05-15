@@ -21,6 +21,29 @@ const app = express();
 app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json({ limit: '256kb' }));
 
+// In-memory result cache. Repeating a lookup for the same username within
+// the TTL serves the cached payload instead of burning a fresh Instagram
+// API call — important because Instagram aggressively rate-limits our IP.
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const cache = new Map();
+function cacheGet(key) {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.at > CACHE_TTL_MS) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+function cacheSet(key, value) {
+  cache.set(key, { at: Date.now(), value });
+  // Trim oldest entries if cache grows large.
+  if (cache.size > 200) {
+    const oldest = [...cache.entries()].sort((a, b) => a[1].at - b[1].at)[0]?.[0];
+    if (oldest) cache.delete(oldest);
+  }
+}
+
 function normalizeUsername(input) {
   let s = String(input || '').trim();
   if (!s) return '';
@@ -92,14 +115,24 @@ app.post('/api/discovery', async (req, res) => {
   }
 
   const results = [];
+  let madeApiCall = false;
   for (let i = 0; i < cleanUsernames.length; i++) {
     const u = cleanUsernames[i];
+
+    // Serve from cache when fresh.
+    const cached = cacheGet(`discovery:${u}`);
+    if (cached) {
+      results.push({ ...cached, cached: true });
+      continue;
+    }
 
     // Graph API first when set (faster, more stable when target is a Business account).
     if (graph) {
       const r = await graph.getProfileOnly(u).catch((e) => ({ ok: false, error: 'network_error', message: String(e.message || e) }));
       if (r.ok) {
-        results.push({ ok: true, username: u, profile: r.profile, source: 'graph' });
+        const entry = { ok: true, username: u, profile: r.profile, source: 'graph' };
+        cacheSet(`discovery:${u}`, entry);
+        results.push(entry);
         continue;
       }
       if (r.error === 'token_invalid' || r.error === 'rate_limited') {
@@ -108,13 +141,16 @@ app.post('/api/discovery', async (req, res) => {
       }
     }
 
-    if (i > 0) await randomDelay(1500, 2500);
+    if (madeApiCall) await randomDelay(1500, 2500);
+    madeApiCall = true;
     try {
       const r = await getInsightsViaJsonApi(u, 1); // discovery only needs profile fields
       if (!r.ok) {
         results.push({ ok: false, username: u, error: r.error, message: r.message, source: 'json_api' });
       } else {
-        results.push({ ok: true, username: u, profile: r.profile, source: 'json_api' });
+        const entry = { ok: true, username: u, profile: r.profile, source: 'json_api' };
+        cacheSet(`discovery:${u}`, entry);
+        results.push(entry);
       }
     } catch (e) {
       results.push({ ok: false, username: u, error: 'network_error', message: String(e.message || e), source: 'json_api' });
@@ -132,12 +168,20 @@ app.post('/api/insights', async (req, res) => {
   req.setTimeout(0);
   res.setTimeout(0);
 
+  // Cache hit?
+  const cached = cacheGet(`insights:${raw}:${targetPosts}`);
+  if (cached) {
+    return res.json({ ...cached, cached: true });
+  }
+
   // Try Graph API first when configured (1 request, official, stable).
   if (graph) {
     const r = await graph.getProfileAndMedia(raw, targetPosts).catch((e) => ({ ok: false, error: 'network_error', message: String(e.message || e) }));
     if (r.ok) {
       const metrics = computeAggregates(r.posts, r.profile.followers);
-      return res.json({ ok: true, profile: r.profile, posts: r.posts, metrics, source: 'graph' });
+      const payload = { ok: true, profile: r.profile, posts: r.posts, metrics, source: 'graph' };
+      cacheSet(`insights:${raw}:${targetPosts}`, payload);
+      return res.json(payload);
     }
     if (r.error === 'token_invalid' || r.error === 'rate_limited') {
       return res.json({ ok: false, error: r.error, message: r.message, source: 'graph' });
@@ -151,7 +195,9 @@ app.post('/api/insights', async (req, res) => {
       return res.json({ ok: false, error: r.error, message: r.message, source: 'json_api' });
     }
     const metrics = computeAggregates(r.posts, r.profile.followers);
-    res.json({ ok: true, profile: r.profile, posts: r.posts, metrics, source: 'json_api' });
+    const payload = { ok: true, profile: r.profile, posts: r.posts, metrics, source: 'json_api' };
+    cacheSet(`insights:${raw}:${targetPosts}`, payload);
+    res.json(payload);
   } catch (e) {
     res.status(500).json({ ok: false, error: 'network_error', message: String(e.message || e), source: 'json_api' });
   }
