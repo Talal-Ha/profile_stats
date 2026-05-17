@@ -37,8 +37,8 @@ export function discover({ usernames }) {
   return post('/api/discovery', { usernames });
 }
 
-export function insights(username) {
-  return post('/api/insights', { username });
+export function insights(username, targetPosts = 30) {
+  return post('/api/insights', { username, targetPosts });
 }
 
 export async function getAuthStatus() {

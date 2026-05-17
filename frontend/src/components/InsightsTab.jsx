@@ -108,7 +108,7 @@ export default function InsightsTab({ prefillUsername, onPrefillConsumed }) {
               />
               <MetricCard icon={BarChart3} label="Avg Likes" value={fmt(data.metrics.avgLikesPerPost)} />
               <MetricCard icon={Activity} label="Avg Comments" value={fmt(data.metrics.avgCommentsPerPost)} />
-              <MetricCard icon={Hash} label="Posts Scraped" value={fmt(data.metrics.postsScraped)} />
+              <MetricCard icon={Hash} label="Collected Posts" value={fmt(data.metrics.postsScraped)} />
               <MetricCard
                 icon={MapPin}
                 label="Account Based In"

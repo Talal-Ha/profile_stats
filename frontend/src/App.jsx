@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Compass, Sparkles, Zap, ZapOff, AlertTriangle } from 'lucide-react';
+import { Compass, Sparkles, Zap, AlertTriangle } from 'lucide-react';
 import DiscoveryTab from './components/DiscoveryTab.jsx';
 import InsightsTab from './components/InsightsTab.jsx';
 import { getAuthStatus } from './api.js';
@@ -11,14 +11,9 @@ const TABS = [
 
 function ApiStatusPill({ status }) {
   if (!status) return null;
-  if (!status.enabled) {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs text-white/60">
-        <ZapOff className="w-3.5 h-3.5" />
-        Scraping only
-      </span>
-    );
-  }
+  // When the Graph API isn't configured we don't show a pill at all —
+  // the JSON API scraping path is the implicit default.
+  if (!status.enabled) return null;
   if (status.valid === false) {
     return (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200" title={status.message}>
