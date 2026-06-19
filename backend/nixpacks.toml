@@ -1,0 +1,26 @@
+# Railway / Nixpacks build config for the backend.
+# Playwright Chromium needs a few system libraries that aren't in Nixpacks'
+# default Node image, so we install them explicitly here. The postinstall
+# script in package.json downloads the Chromium binary itself.
+
+[phases.setup]
+aptPkgs = [
+  "libnss3",
+  "libnspr4",
+  "libatk1.0-0",
+  "libatk-bridge2.0-0",
+  "libcups2",
+  "libdrm2",
+  "libxkbcommon0",
+  "libxcomposite1",
+  "libxdamage1",
+  "libxfixes3",
+  "libxrandr2",
+  "libgbm1",
+  "libpango-1.0-0",
+  "libcairo2",
+  "libasound2"
+]
+
+[start]
+cmd = "npm start"

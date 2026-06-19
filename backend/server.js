@@ -18,7 +18,11 @@ if (graph) {
 }
 
 const app = express();
-app.use(cors({ origin: 'http://localhost:5173' }));
+// In production (Railway) set CORS_ORIGIN to your Vercel URL,
+// e.g. https://statgram.vercel.app. Comma-separated for multiple origins.
+const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',').map((s) => s.trim()).filter(Boolean);
+app.use(cors({ origin: corsOrigins }));
 app.use(express.json({ limit: '256kb' }));
 
 // In-memory result cache. Repeating a lookup for the same username within

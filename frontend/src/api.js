@@ -1,4 +1,7 @@
-const BASE = 'http://localhost:3001';
+// In production (Vercel), set VITE_API_BASE to your deployed backend URL
+// (e.g. https://statgram-backend.up.railway.app). Falls back to localhost
+// for local dev.
+const BASE = (import.meta.env.VITE_API_BASE || 'http://localhost:3001').replace(/\/$/, '');
 
 export function imgProxy(url) {
   if (!url) return '';

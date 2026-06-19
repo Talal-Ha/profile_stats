@@ -30,6 +30,35 @@ cd backend && npm run dev    # http://localhost:3001
 cd frontend && npm run dev   # http://localhost:5173
 ```
 
+## Deployment
+
+The frontend is a static Vite build → **Vercel**. The backend runs Playwright → **Railway** (Vercel serverless can't host Chromium).
+
+### Backend on Railway
+
+1. Push this repo to GitHub (already done).
+2. At <https://railway.app>, create a new project from your GitHub repo.
+3. Set **Root Directory** to `backend`.
+4. Add env vars (Railway → Variables):
+   - `CORS_ORIGIN` = `https://<your-vercel-app>.vercel.app` (set after Vercel deploy below)
+   - `IG_ACCESS_TOKEN` = your long-lived Graph API token (optional)
+   - `IG_USER_ID` = your IG Business User ID (optional)
+5. Deploy. Nixpacks installs the Chromium system deps from `nixpacks.toml` and the `postinstall` script downloads the Chromium binary.
+6. Once live, copy the public URL (e.g. `https://statgram-backend.up.railway.app`).
+
+### Frontend on Vercel
+
+1. At <https://vercel.com>, **Add New Project** → import your GitHub repo.
+2. Set **Root Directory** to `frontend`.
+3. Add env var (Vercel → Environment Variables):
+   - `VITE_API_BASE` = the Railway URL from step 6 above (no trailing slash).
+4. Deploy.
+5. After deploy, go back to Railway and update `CORS_ORIGIN` to the Vercel URL.
+
+### Local dev still works
+
+Neither env var is required locally — defaults fall back to `localhost:3001` and `localhost:5173`.
+
 ## Graph API setup (optional but recommended)
 
 When configured, the backend uses Instagram's official Graph API as the primary data source via the Business Discovery endpoint, and falls back to scraping only when the API can't return data. With the API:
